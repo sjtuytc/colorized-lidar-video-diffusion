@@ -22,6 +22,7 @@
       <a class="button light" href="#why">🎯 Motivation</a>
       <a class="button light" href="#method">🧩 Method</a>
       <a class="button light" href="#demos">🎬 Demos</a>
+      <a class="button light" href="#extensions">🛣️ Extensions</a>
       <a class="button light" href="#results">📈 Training results</a>
       <a class="button light" href="#faq">❓ FAQ</a>
       <button class="button light" id="toggle-play" type="button">❚❚ Pause all demos</button>
@@ -91,7 +92,7 @@
       as the renderer that turns that state into camera video. Instead of steering a black-box video generator with
       prompts, one changes the world directly: move the ego car to a new lane, insert, remove or shift another vehicle,
       or swap a sign, re-render the points, and let the model produce the matching video. Editing, counterfactual
-      re-simulation and data augmentation all reduce to editing points.
+      re-simulation and data augmentation all reduce to editing points. See <a href="#extensions">extension tasks</a> for lane-change, counterfactual-trajectory and long-horizon examples.
     </p>
     <div class="goal-grid">
       <div class="goal"><div class="goal-k">Geometry from LiDAR</div><p>Where every object is, and how the camera moves, is given by the render — not guessed by the model.</p></div>
@@ -366,8 +367,66 @@
   </div>
 </section>
 
+<!-- ===================== EXTENSIONS ===================== -->
+<section id="extensions" class="alt">
+  <div class="container">
+    <h2 class="section-title">Extension tasks: editing the world</h2>
+    <div class="container narrow" style="padding:0">
+      <p>
+        Because the world state is an explicit colorized point cloud, the same recipe extends from re-rendering a logged
+        drive to <strong>world-model tasks</strong>: drive the ego car somewhere the log never went — change lanes, swerve,
+        speed up or slow down — re-render the points along the new path, and generate the matching video; or keep rolling
+        the generator forward for long horizons.
+      </p>
+      <div class="callout">
+        <p><strong>Which model.</strong> The clips in this section come from our companion <em>multi-camera,
+        autoregressive</em> world model, which conditions on colorized point clouds together with 3D boxes and road
+        layout and is trained at 6&nbsp;Hz — not from the 3.75&nbsp;B single-camera model trained from scratch above.
+        They show where this line of work is going once the conditioning path is in place.</p>
+      </div>
+    </div>
+
+    <h3>Trajectory editing: lane changes and counterfactual driving</h3>
+    <p class="center muted">The ego speed and heading are changed within the scanned road area; the scene stays stable under large deviations, with no collapse where the points become sparse.</p>
+    <div class="gallery three">
+      <div class="card">
+        <h4><span class="tag">Edit</span>Large trajectory deviation</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_large_trajectory_deviation.jpg"><source src="static/videos/ext_large_trajectory_deviation.mp4" type="video/mp4"></video>
+        <p>The ego trajectory deviates substantially from the logged one; road layout, buildings and parked vehicles stay consistent.</p>
+      </div>
+      <div class="card">
+        <h4><span class="tag">Edit</span>Large trajectory deviation 2</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_large_trajectory_deviation2.jpg"><source src="static/videos/ext_large_trajectory_deviation2.mp4" type="video/mp4"></video>
+        <p>A second example with a substantial departure from the logged path.</p>
+      </div>
+      <div class="card">
+        <h4><span class="tag">Edit</span>Counterfactual trajectory control</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_counterfactual_control.jpg"><source src="static/videos/ext_counterfactual_control.mp4" type="video/mp4"></video>
+        <p>The generated views follow a manually specified counterfactual ego trajectory.</p>
+      </div>
+    </div>
+
+    <h3>Long-horizon generation at 12 Hz</h3>
+    <p class="center muted">Trained at 6&nbsp;Hz and run at 12&nbsp;Hz without fine-tuning: longer, higher-frame-rate surround-view video with stable quality. Each panel shows the conditioning (boxes and road layout) together with the generated cameras.</p>
+    <div class="gallery">
+      <div class="card">
+        <h4><span class="tag">Long</span>Long-horizon result 1</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_long_12hz_01.jpg"><source src="static/videos/ext_long_12hz_01.mp4" type="video/mp4"></video>
+      </div>
+      <div class="card">
+        <h4><span class="tag">Long</span>Long-horizon result 2</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_long_12hz_02.jpg"><source src="static/videos/ext_long_12hz_02.mp4" type="video/mp4"></video>
+      </div>
+      <div class="card">
+        <h4><span class="tag">Long</span>Long-horizon result 3</h4>
+        <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/ext_long_12hz_03.jpg"><source src="static/videos/ext_long_12hz_03.mp4" type="video/mp4"></video>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ===================== RESULTS ===================== -->
-<section id="results" class="alt">
+<section id="results">
   <div class="container narrow">
     <h2 class="section-title">Training results</h2>
     <figure>
@@ -404,7 +463,7 @@
 </section>
 
 <!-- ===================== PROGRESSION ===================== -->
-<section id="progression">
+<section id="progression" class="alt">
   <div class="container">
     <h2 class="section-title">Training progression</h2>
     <p class="center muted">Rows, top to bottom: <strong>step 100 · 1,000 · 4,000 · 8,200 · 11,100</strong>. Columns: ground truth · LiDAR conditioning · prediction. Each row is a different training batch, except rows 1 and 4, which show the same clip (see the data-order note above) and therefore give a direct before/after over 8,100 steps.</p>
@@ -434,7 +493,7 @@
 </section>
 
 <!-- ===================== FAQ ===================== -->
-<section id="faq" class="alt">
+<section id="faq">
   <div class="container narrow">
     <h2 class="section-title">Frequently asked questions</h2>
     <table class="qa">
@@ -454,7 +513,7 @@
 </section>
 
 <!-- ===================== TAKEAWAYS ===================== -->
-<section id="takeaways">
+<section id="takeaways" class="alt">
   <div class="container narrow">
     <h2 class="section-title">Takeaways and next steps</h2>
     <ol>

@@ -113,3 +113,4 @@ footer { padding: 2rem 0 3rem; font-size: 0.9rem; color: var(--muted); border-to
 .model-fig figcaption { text-align: left; max-width: 900px; margin: 0.75rem auto 0; }
 .model-svg { width: 100%; height: auto; display: block; }
 @media (max-width: 760px) { .model-fig { overflow-x: auto; } .model-svg { min-width: 760px; } }
+@media (min-width: 900px) { .gallery.three { grid-template-columns: repeat(3, 1fr); } }
