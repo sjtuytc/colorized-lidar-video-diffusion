@@ -76,7 +76,7 @@
 <!-- ===================== WHY ===================== -->
 <section id="why">
   <div class="container narrow">
-    <h2 class="section-title">Why colorized LiDAR → video?</h2>
+    <h2 class="section-title">Why colorized LiDAR → video? A world-model proxy</h2>
     <p>
       Camera simulation for driving has two families of tools, each strong where the other is weak.
       <strong>Reconstruction</strong> methods (NeRF, Gaussian splatting) are faithful to the recorded scene but degrade
@@ -85,10 +85,18 @@
       Colorized LiDAR sits between the two: it is a metrically exact 3D record of the scene that can be rendered from
       <em>any</em> camera pose, but the render is only a sketch of the image.
     </p>
+    <p>
+      This makes the model a practical <strong>proxy for a driving world model</strong>. The state of the world lives
+      in an explicit, editable 3D form — the colorized point cloud and the ego trajectory — and the diffusion model acts
+      as the renderer that turns that state into camera video. Instead of steering a black-box video generator with
+      prompts, one changes the world directly: move the ego car to a new lane, insert, remove or shift another vehicle,
+      or swap a sign, re-render the points, and let the model produce the matching video. Editing, counterfactual
+      re-simulation and data augmentation all reduce to editing points.
+    </p>
     <div class="goal-grid">
       <div class="goal"><div class="goal-k">Geometry from LiDAR</div><p>Where every object is, and how the camera moves, is given by the render — not guessed by the model.</p></div>
       <div class="goal"><div class="goal-k">Realism from diffusion</div><p>Sky, far field, disocclusions, texture and lighting are filled in by a generative video prior.</p></div>
-      <div class="goal"><div class="goal-k">Control by construction</div><p>Re-render the point cloud along a new trajectory, or edit it, and the same model produces the matching camera video.</p></div>
+      <div class="goal"><div class="goal-k">Editable world state</div><p>The scene is an explicit point cloud: edit it (new trajectory, added or removed actors) and the same model renders the matching camera video.</p></div>
     </div>
     <div class="callout">
       <p><strong>Goal of this stage.</strong> Before scaling to a pretrained 14B backbone, establish end to end that the
