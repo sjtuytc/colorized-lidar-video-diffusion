@@ -101,3 +101,15 @@ table.qa td:first-child { width: 24%; white-space: normal; }
 
 ol li, ul li { margin-bottom: 0.4rem; }
 footer { padding: 2rem 0 3rem; font-size: 0.9rem; color: var(--muted); border-top: 1px solid var(--border); }
+
+/* Tagline, goals, model figure */
+.tagline { font-size: 1.2rem; color: var(--muted); max-width: 760px; margin: 0 auto 1.1rem; }
+.goal-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 1.5rem 0; }
+@media (min-width: 760px) { .goal-grid { grid-template-columns: repeat(3, 1fr); } }
+.goal { background: #fff; border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: 10px; padding: 1rem 1.1rem; }
+.goal-k { font-weight: 700; margin-bottom: 0.35rem; }
+.goal p { font-size: 0.93rem; color: var(--muted); margin: 0; }
+.model-fig { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1rem 1rem; margin-bottom: 2rem; }
+.model-fig figcaption { text-align: left; max-width: 900px; margin: 0.75rem auto 0; }
+.model-svg { width: 100%; height: auto; display: block; }
+@media (max-width: 760px) { .model-fig { overflow-x: auto; } .model-svg { min-width: 760px; } }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Colorized-LiDAR Conditioned Video Diffusion for Driving Scenes</title>
-  <meta name="description" content="A video diffusion transformer conditioned on colorized-LiDAR renders, trained from scratch on driving logs. Demos, training curves and analysis.">
+  <meta name="description" content="Photoreal, geometry-consistent driving video from colorized LiDAR: a video diffusion transformer conditioned on colorized-LiDAR renders. Motivation, model, demos and training results.">
   <link rel="stylesheet" href="static/css/index.css">
 </head>
 <body>
@@ -13,11 +13,14 @@
 <header class="hero">
   <div class="container">
     <h1 class="title">Colorized-LiDAR Conditioned Video Diffusion<br>for Driving Scenes</h1>
+    <p class="tagline">Geometry from the point cloud, realism from diffusion: turning a logged LiDAR scan into photoreal driving video.</p>
     <p class="authors"><span class="lead">Zelin Zhao</span><sup>*</sup> &nbsp;·&nbsp; Waymo World Modeling Team</p>
     <p class="affil">Waymo</p>
     <p class="role-note"><sup>*</sup>Project lead and major contributor.</p>
     <div class="buttons">
       <a class="button disabled" href="#" title="Coming soon">📄 Paper</a>
+      <a class="button light" href="#why">🎯 Motivation</a>
+      <a class="button light" href="#method">🧩 Method</a>
       <a class="button light" href="#demos">🎬 Demos</a>
       <a class="button light" href="#results">📈 Training results</a>
       <a class="button light" href="#faq">❓ FAQ</a>
@@ -44,21 +47,22 @@
   <div class="container narrow">
     <h2 class="section-title">Abstract</h2>
     <p>
-      We study whether a video diffusion transformer can learn to synthesize realistic driving video from
-      <strong>colorized LiDAR alone</strong>. For every clip, aggregated LiDAR sweeps are colorized from the cameras at
-      data-generation time and re-projected into the target camera for each of 41 frames; this sparse, geometry-exact but
-      hole-ridden render is fed to a 10-layer DiT (3.75&nbsp;B parameters, Wan&nbsp;2.1 block geometry) through a
-      3D-convolutional dense encoder whose features are added at the first transformer block. The model is trained
-      <strong>from random initialization</strong> with a flow-matching objective in the latent space of a frozen video
-      autoencoder; the LiDAR render is rasterized on the fly in the data loader.
+      Testing a self-driving car in simulation requires camera video that is both <strong>photorealistic</strong> and
+      <strong>exactly consistent with the 3D scene</strong>: if the simulated car drives a different path, the cameras must
+      show the same road, signs and vehicles from the new viewpoint. We approach this by conditioning a video diffusion
+      transformer on <strong>colorized LiDAR</strong> — the point cloud recorded in a driving log, colored by the cameras and
+      re-rendered into the target camera frame by frame. The render pins down geometry and ego-motion exactly but is
+      incomplete: no sky, sparse far field, holes and disocclusions, and little signal at night. The diffusion model's job is
+      to turn this incomplete-but-exact render into a complete, realistic, temporally coherent camera video.
     </p>
     <p>
-      On 3,902 training clips the model reaches a stable training loss within ~4k steps and, by 8k–11k steps, its
-      denoising predictions reproduce scene layout, signage, vehicles and lighting across highway, urban, dusk and
-      night scenes — including scenes where the LiDAR render is almost black. We report the full training setup, loss
-      and throughput curves, a step-by-step visual progression, and an honest account of what the current evidence does
-      and does not show: no samples from noise have been generated yet, the training set has been seen ~190 times, and
-      the CPU-side LiDAR decode, not the TPU, bounds throughput.
+      We train a 10-layer, 3.75&nbsp;B-parameter video DiT (Wan&nbsp;2.1 block geometry) <strong>from random
+      initialization</strong> with a flow-matching objective in the latent space of a frozen video autoencoder; the LiDAR
+      render enters through a Conv3D encoder whose features are added at the first transformer block. On 3,902 driving
+      clips the loss stabilizes within ~4k steps, and by 8k–11k steps the model's denoising predictions reproduce scene
+      layout, signage, vehicles and lighting across highway, urban, dusk, night and fog scenes — including scenes where
+      the LiDAR render is almost black. This page shows the model, demos, training curves and the step-by-step
+      progression; sampling from pure noise on the held-out split is the next milestone.
     </p>
     <div class="stats">
       <div class="stat"><div class="num">3.75&nbsp;B</div><div class="lbl">parameters, random init</div></div>
@@ -69,12 +73,167 @@
   </div>
 </section>
 
-<!-- ===================== METHOD / SETUP ===================== -->
-<section id="setup">
+<!-- ===================== WHY ===================== -->
+<section id="why">
   <div class="container narrow">
-    <h2 class="section-title">What was trained</h2>
+    <h2 class="section-title">Why colorized LiDAR → video?</h2>
+    <p>
+      Camera simulation for driving has two families of tools, each strong where the other is weak.
+      <strong>Reconstruction</strong> methods (NeRF, Gaussian splatting) are faithful to the recorded scene but degrade
+      once the camera leaves the logged trajectory. <strong>Generative video models</strong> look real but invent their own
+      geometry, so their output cannot be trusted to place a sign or a car where it actually is.
+      Colorized LiDAR sits between the two: it is a metrically exact 3D record of the scene that can be rendered from
+      <em>any</em> camera pose, but the render is only a sketch of the image.
+    </p>
+    <div class="goal-grid">
+      <div class="goal"><div class="goal-k">Geometry from LiDAR</div><p>Where every object is, and how the camera moves, is given by the render — not guessed by the model.</p></div>
+      <div class="goal"><div class="goal-k">Realism from diffusion</div><p>Sky, far field, disocclusions, texture and lighting are filled in by a generative video prior.</p></div>
+      <div class="goal"><div class="goal-k">Control by construction</div><p>Re-render the point cloud along a new trajectory, or edit it, and the same model produces the matching camera video.</p></div>
+    </div>
+    <div class="callout">
+      <p><strong>Goal of this stage.</strong> Before scaling to a pretrained 14B backbone, establish end to end that the
+      data path, the LiDAR conditioning and the training recipe work: a model trained from scratch should learn to read the
+      render — placing signs, gantries and vehicles where the LiDAR says they are — across day, dusk, night and fog.</p>
+    </div>
+  </div>
+</section>
 
-    <h3>Input: colorized-LiDAR renders</h3>
+<!-- ===================== METHOD / SETUP ===================== -->
+<section id="method" class="alt">
+  <div class="container narrow">
+    <h2 class="section-title">Method</h2>
+  </div>
+  <div class="container">
+    <figure class="model-fig">
+<svg class="model-svg" viewBox="0 0 1080 520" role="img" aria-labelledby="mfig-title mfig-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="mfig-title">Model overview</title>
+  <desc id="mfig-desc">Colorized LiDAR from a driving log is rendered into the target camera, encoded by a Conv3D encoder and added to the tokens of a video diffusion transformer, which denoises the VAE latent of the camera video under a flow-matching loss. At inference the transformer turns pure noise plus the LiDAR render into a camera video.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5f6368"/></marker>
+  </defs>
+  <style>
+    .t  { font: 600 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #202124; text-anchor: middle; }
+    .s  { font: 400 12.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5f6368; text-anchor: middle; }
+    .lane { font: 700 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5f6368; letter-spacing: .08em; }
+    .lg { font: 400 12.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5f6368; }
+    .data    { fill: #fff8e1; stroke: #f9ab00; stroke-width: 1.5; }
+    .train   { fill: #e8f0fe; stroke: #1a73e8; stroke-width: 1.5; }
+    .frozen  { fill: #f1f3f4; stroke: #9aa0a6; stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .op      { fill: #ffffff; stroke: #9aa0a6; stroke-width: 1.5; }
+    .a { stroke: #5f6368; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+    .lidar { stroke: #f29900; }
+  </style>
+
+  <!-- legend -->
+  <text class="lane" x="20" y="24">TRAINING</text>
+  <rect class="data" x="640" y="12" width="16" height="14" rx="3"/><text class="lg" x="662" y="24">data / rendering</text>
+  <rect class="train" x="790" y="12" width="16" height="14" rx="3"/><text class="lg" x="812" y="24">trained from scratch</text>
+  <rect class="frozen" x="955" y="12" width="16" height="14" rx="3"/><text class="lg" x="977" y="24">frozen</text>
+
+  <!-- conditioning branch -->
+  <rect class="data" x="20" y="40" width="160" height="78" rx="10"/>
+  <text class="t" x="100" y="66">Driving log</text>
+  <text class="s" x="100" y="86">LiDAR sweeps (5 sensors)</text>
+  <text class="s" x="100" y="103">+ camera frames</text>
+
+  <rect class="data" x="205" y="40" width="170" height="78" rx="10"/>
+  <text class="t" x="290" y="66">Colorize &amp; aggregate</text>
+  <text class="s" x="290" y="86">each point takes the</text>
+  <text class="s" x="290" y="103">camera's RGB (offline)</text>
+
+  <rect class="data" x="400" y="40" width="180" height="78" rx="10"/>
+  <text class="t" x="490" y="66">Render to camera</text>
+  <text class="s" x="490" y="86">41 frames · 256×512</text>
+  <text class="s" x="490" y="103">on the fly, in the loader</text>
+
+  <rect class="train" x="605" y="40" width="160" height="78" rx="10"/>
+  <text class="t" x="685" y="66">Conv3D encoder</text>
+  <text class="s" x="685" y="86">dense, temporal patch 2</text>
+  <text class="s" x="685" y="103">token-aligned output</text>
+
+  <path class="a lidar" d="M180 79 H203"/>
+  <path class="a lidar" d="M375 79 H398"/>
+  <path class="a lidar" d="M580 79 H603"/>
+  <path class="a lidar" d="M685 118 V271"/>
+  <text class="s" x="672" y="190" style="text-anchor:end">LiDAR features</text>
+  <text class="s" x="672" y="207" style="text-anchor:end">(dropped w.p. 0.1 for guidance)</text>
+
+  <!-- text / timestep -->
+  <rect class="frozen" x="790" y="132" width="255" height="46" rx="10"/>
+  <text class="s" x="917" y="151">text: frozen T5, one fixed "driving" prompt</text>
+  <text class="s" x="917" y="168">+ diffusion timestep t</text>
+  <path class="a" d="M845 178 V198"/>
+
+  <!-- diffusion branch -->
+  <rect class="data" x="20" y="248" width="160" height="78" rx="10"/>
+  <text class="t" x="100" y="274">Camera video</text>
+  <text class="s" x="100" y="294">81 frames · 256×512</text>
+  <text class="s" x="100" y="311">≈4 s, front camera</text>
+
+  <rect class="frozen" x="205" y="248" width="170" height="78" rx="10"/>
+  <text class="t" x="290" y="274">Video VAE encoder</text>
+  <text class="s" x="290" y="294">frozen, precomputed</text>
+  <text class="s" x="290" y="311">z₀: 21×32×64×16</text>
+
+  <rect class="op" x="400" y="248" width="180" height="78" rx="10"/>
+  <text class="t" x="490" y="274">Noise to time t</text>
+  <text class="s" x="490" y="294">zₜ = (1−t)·z₀ + t·ε</text>
+  <text class="s" x="490" y="311">t ~ U[10⁻⁵, 1]</text>
+
+  <path class="a" d="M180 287 H203"/>
+  <path class="a" d="M375 287 H398"/>
+  <path class="a" d="M580 287 H669"/>
+  <circle cx="685" cy="287" r="15" fill="#fff" stroke="#f29900" stroke-width="2"/>
+  <text class="t" x="685" y="293" style="font-size:20px">+</text>
+  <path class="a" d="M700 287 H728"/>
+
+  <!-- DiT stack -->
+  <rect class="train" x="742" y="212" width="170" height="180" rx="12" opacity=".45"/>
+  <rect class="train" x="736" y="206" width="170" height="180" rx="12" opacity=".7"/>
+  <rect class="train" x="730" y="200" width="170" height="180" rx="12"/>
+  <text class="t" x="815" y="236" style="font-size:17px">Video DiT</text>
+  <text class="s" x="815" y="260">10 blocks · 3.75 B params</text>
+  <text class="s" x="815" y="279">Wan 2.1 block geometry</text>
+  <text class="s" x="815" y="298">self-attn · cross-attn · FFN</text>
+  <text class="s" x="815" y="317">LiDAR added at block 1</text>
+  <text class="s" x="815" y="336">random initialization</text>
+
+  <rect class="op" x="935" y="248" width="130" height="78" rx="10"/>
+  <text class="t" x="1000" y="280">Predicted</text>
+  <text class="t" x="1000" y="300">velocity v<tspan font-size="11" dy="4">θ</tspan></text>
+  <path class="a" d="M912 287 H933"/>
+
+  <rect class="op" x="915" y="348" width="150" height="56" rx="10" style="stroke:#1a73e8"/>
+  <text class="t" x="990" y="370" style="font-size:14px">Flow-matching loss</text>
+  <text class="s" x="990" y="391">|| v<tspan font-size="9" dy="3">θ</tspan><tspan dy="-3"> − (ε − z₀) ||²</tspan></text>
+  <path class="a" d="M1000 326 V346"/>
+
+  <!-- inference -->
+  <rect x="10" y="428" width="1060" height="82" rx="12" fill="none" stroke="#bdc1c6" stroke-dasharray="6 4"/>
+  <text class="lane" x="24" y="474">INFERENCE</text>
+  <rect class="op" x="120" y="444" width="160" height="52" rx="10"/>
+  <text class="t" x="200" y="466">Pure noise ε</text>
+  <text class="s" x="200" y="485">latent shape</text>
+  <rect class="train" x="320" y="444" width="300" height="52" rx="10"/>
+  <text class="t" x="470" y="466">DiT, iterative denoising</text>
+  <text class="s" x="470" y="485">+ LiDAR render of the target trajectory</text>
+  <rect class="frozen" x="660" y="444" width="180" height="52" rx="10"/>
+  <text class="t" x="750" y="466">VAE decoder</text>
+  <text class="s" x="750" y="485">latent → pixels</text>
+  <rect class="data" x="880" y="444" width="180" height="52" rx="10"/>
+  <text class="t" x="970" y="466">Camera video</text>
+  <text class="s" x="970" y="485">photoreal, geometry-locked</text>
+  <path class="a" d="M280 470 H318"/>
+  <path class="a" d="M620 470 H658"/>
+  <path class="a" d="M840 470 H878"/>
+</svg>
+
+      <figcaption><strong>Model overview.</strong> Top: the conditioning path — LiDAR sweeps are colorized by the cameras and aggregated offline, then rendered into the target camera for each frame and encoded by a Conv3D encoder. Middle: the diffusion path — the camera video's VAE latent is noised to a random time t, the LiDAR features are added to the token stream, and the DiT predicts the flow-matching velocity. Bottom: at inference the same DiT denoises pure noise under the LiDAR render of any chosen trajectory, and the frozen VAE decodes the result.</figcaption>
+    </figure>
+  </div>
+  <div class="container narrow">
+
+    <h3>The conditioning signal</h3>
     <div class="col-labels two"><span>Ground-truth video</span><span>Colorized-LiDAR render fed to the model</span></div>
     <figure>
       <video data-autoplay autoplay muted loop playsinline preload="metadata" poster="static/images/step0_alignment.jpg">
@@ -98,43 +257,6 @@
       <tr><td>Schedule</td><td>100,000 steps planned; checkpoints every 100 steps, retained every 5,000.</td></tr>
     </table>
     <p class="muted small">This run is a faithful re-launch of a colleague's earlier configuration from our own code tree; the two configurations differ only in file paths. The earlier run was terminated by a cluster duty-cycle policy at step 8,270; the run reported here has passed that point.</p>
-  </div>
-</section>
-
-<!-- ===================== RESULTS ===================== -->
-<section id="results" class="alt">
-  <div class="container narrow">
-    <h2 class="section-title">Training results</h2>
-    <figure>
-      <img class="figure" src="static/images/loss-and-throughput.png" alt="Training loss (log scale) and throughput">
-      <figcaption>Left: training loss (flow-matching, v-param; logged every 100 steps; log scale). Right: steps per second with a rolling mean. The run is still training at the time of writing (step ≈11,570).</figcaption>
-    </figure>
-
-    <table>
-      <tr><th>Step</th><th>Loss</th><th>Note</th></tr>
-      <tr><td>0</td><td>4.107</td><td>random initialization</td></tr>
-      <tr><td>100</td><td>1.162</td><td>identical to the earlier run over the same window</td></tr>
-      <tr><td>1,000</td><td>0.477</td><td>end of LR warm-up</td></tr>
-      <tr><td>4,000</td><td>0.164</td><td>plateau starts</td></tr>
-      <tr><td>8,200</td><td>0.139</td><td>step at which the earlier run was terminated</td></tr>
-      <tr><td>10,000</td><td>0.139</td><td></td></tr>
-      <tr><td>11,500</td><td>≈0.15</td><td>latest; window mean 0.148 over 10k–11k</td></tr>
-    </table>
-
-    <h3>Throughput and efficiency</h3>
-    <ul>
-      <li><strong>Steady state 6.1–6.7 s/step</strong> (0.15–0.16 steps/s), i.e. ≈1.2 clips/s per host. Device time per step is ≈1.7 s; the remainder is the hosts decoding and rasterizing LiDAR. The run is data-loader-bound, with an average accelerator duty cycle of 0.26.</li>
-      <li>Wall-clock average since step 0 is ≈14.5 s/step because the job was de-scheduled and re-placed many times (steps 0→5k took 13.7 h, 5k→10k took 27.4 h).</li>
-      <li>One transient loss spike to 0.52 near step 8,800 recovers within 200 steps and coincides with a cluster of restarts.</li>
-    </ul>
-
-    <div class="callout warn">
-      <p><strong>Data order after restarts.</strong> The data sampler is re-created with the same seed on every restart and its position is not checkpointed, so each restart replays the training set from the start of epoch 0. We detected this because the image grids at step 100 and step 8,200 (100 steps after a restart) contain the same clips — compare the first and fourth rows in the progression videos below. Early batches are therefore over-represented. This does not affect the pipeline-validation conclusions but will be fixed before any run whose numbers are meant to be compared.</p>
-    </div>
-
-    <div class="callout">
-      <p><strong>How to read the prediction column.</strong> Every prediction shown on this page is a <em>one-step denoising estimate</em>: the ground-truth latent is noised to a random flow-matching time t and the model predicts the clean video in a single evaluation. At small t the task is trivially easy; at large t it is nearly unconditional. A sharp prediction is therefore necessary but not sufficient evidence that the model uses the LiDAR conditioning — and after ≈190 passes over 3,902 clips it is also compatible with memorization. Only sampling from pure noise on the held-out split (not yet run) answers that question.</p>
-    </div>
   </div>
 </section>
 
@@ -236,8 +358,45 @@
   </div>
 </section>
 
+<!-- ===================== RESULTS ===================== -->
+<section id="results" class="alt">
+  <div class="container narrow">
+    <h2 class="section-title">Training results</h2>
+    <figure>
+      <img class="figure" src="static/images/loss-and-throughput.png" alt="Training loss (log scale) and throughput">
+      <figcaption>Left: training loss (flow-matching, v-param; logged every 100 steps; log scale). Right: steps per second with a rolling mean. The run is still training at the time of writing (step ≈11,570).</figcaption>
+    </figure>
+
+    <table>
+      <tr><th>Step</th><th>Loss</th><th>Note</th></tr>
+      <tr><td>0</td><td>4.107</td><td>random initialization</td></tr>
+      <tr><td>100</td><td>1.162</td><td>identical to the earlier run over the same window</td></tr>
+      <tr><td>1,000</td><td>0.477</td><td>end of LR warm-up</td></tr>
+      <tr><td>4,000</td><td>0.164</td><td>plateau starts</td></tr>
+      <tr><td>8,200</td><td>0.139</td><td>step at which the earlier run was terminated</td></tr>
+      <tr><td>10,000</td><td>0.139</td><td></td></tr>
+      <tr><td>11,500</td><td>≈0.15</td><td>latest; window mean 0.148 over 10k–11k</td></tr>
+    </table>
+
+    <h3>Throughput and efficiency</h3>
+    <ul>
+      <li><strong>Steady state 6.1–6.7 s/step</strong> (0.15–0.16 steps/s), i.e. ≈1.2 clips/s per host. Device time per step is ≈1.7 s; the remainder is the hosts decoding and rasterizing LiDAR. The run is data-loader-bound, with an average accelerator duty cycle of 0.26.</li>
+      <li>Wall-clock average since step 0 is ≈14.5 s/step because the job was de-scheduled and re-placed many times (steps 0→5k took 13.7 h, 5k→10k took 27.4 h).</li>
+      <li>One transient loss spike to 0.52 near step 8,800 recovers within 200 steps and coincides with a cluster of restarts.</li>
+    </ul>
+
+    <div class="callout warn">
+      <p><strong>Data order after restarts.</strong> The data sampler is re-created with the same seed on every restart and its position is not checkpointed, so each restart replays the training set from the start of epoch 0. We detected this because the image grids at step 100 and step 8,200 (100 steps after a restart) contain the same clips — compare the first and fourth rows in the progression videos below. Early batches are therefore over-represented. This does not affect the pipeline-validation conclusions but will be fixed before any run whose numbers are meant to be compared.</p>
+    </div>
+
+    <div class="callout">
+      <p><strong>How to read the prediction column.</strong> Every prediction shown on this page is a <em>one-step denoising estimate</em>: the ground-truth latent is noised to a random flow-matching time t and the model predicts the clean video in a single evaluation. At small t the task is trivially easy; at large t it is nearly unconditional. A sharp prediction is therefore necessary but not sufficient evidence that the model uses the LiDAR conditioning — and after ≈190 passes over 3,902 clips it is also compatible with memorization. Only sampling from pure noise on the held-out split (not yet run) answers that question.</p>
+    </div>
+  </div>
+</section>
+
 <!-- ===================== PROGRESSION ===================== -->
-<section id="progression" class="alt">
+<section id="progression">
   <div class="container">
     <h2 class="section-title">Training progression</h2>
     <p class="center muted">Rows, top to bottom: <strong>step 100 · 1,000 · 4,000 · 8,200 · 11,100</strong>. Columns: ground truth · LiDAR conditioning · prediction. Each row is a different training batch, except rows 1 and 4, which show the same clip (see the data-order note above) and therefore give a direct before/after over 8,100 steps.</p>
@@ -267,7 +426,7 @@
 </section>
 
 <!-- ===================== FAQ ===================== -->
-<section id="faq">
+<section id="faq" class="alt">
   <div class="container narrow">
     <h2 class="section-title">Frequently asked questions</h2>
     <table class="qa">
@@ -287,7 +446,7 @@
 </section>
 
 <!-- ===================== TAKEAWAYS ===================== -->
-<section id="takeaways" class="alt">
+<section id="takeaways">
   <div class="container narrow">
     <h2 class="section-title">Takeaways and next steps</h2>
     <ol>
